@@ -1,0 +1,1185 @@
+/* Component styles, kept in a second file from styles.css (tokens + reset) so
+ * neither file is huge: not split further than that; one file per component
+ * would be the over-splitting the condensed-structure request explicitly
+ * warned against. */
+
+/* ---- App shell ----
+ * The app fills the real, current viewport rather than a fixed-aspect card
+ * scaled to the mockup's proportions. 100dvh (not 100vh) so mobile browser
+ * chrome that shows/hides on scroll doesn't leave a gap or clip content. */
+.app {
+  height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+/* ---- Header ---- */
+
+.app__header {
+  flex-shrink: 0;
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+/* The scrollable region between the (fixed) header and the frame's bottom
+ * edge: content that's taller than the frame scrolls here, it never grows
+ * the frame itself or breaks out into page-level 2D scrolling. */
+.app__main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+/* #main carries tabIndex={-1} (App.tsx) so the skip link has something
+ * focusable to land on, but that side effect: any plain click inside main on
+ * non-interactive space (the dark padding around the landing composer, empty
+ * chat scroll area, etc.) now focuses main itself, since a click on
+ * non-focusable content moves focus to the nearest focusable ancestor once
+ * one exists. Typing right after that click can then flip the browser's
+ * :focus-visible heuristic on for main (several browsers upgrade a
+ * click-focused element to focus-visible the moment a keyboard event fires
+ * while it's still focused), which paints the global red focus ring
+ * (styles.css) around this whole element: a full-width, full-height
+ * landmark, so the ring's top edge shows as a red line right along the
+ * header/content seam. That's the bug. The fix is the same pattern already
+ * used on .composer__input and .composer__style-select below: suppress the
+ * ring on this one element rather than the interaction that causes it, since
+ * a visible ring around an entire page region was never a reasonable focus
+ * indicator to show in the first place, whether it got there via a stray
+ * click or the skip link itself. Buttons, inputs, and links inside main are
+ * untouched and still get the normal ring on real keyboard focus. */
+.app__main:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+/* align-items: center vertically centers the logo against the action
+ * buttons' height (they're taller, 40px icon buttons/outline button vs the
+ * logo's own line height), so it sits mid-height of the bar rather than
+ * baseline-aligned with the buttons. Full width by default (the landing
+ * screen's header spans the whole bar, as before). */
+.app__header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+/* Applied only while there's an active chat (App.tsx adds this class
+ * alongside .app__header-top when hasHistory): the same 80%-with-a-floor
+ * column as the composer/transcript below, so the header's content lines up
+ * with the column underneath it instead of spanning edge-to-edge. Reverts to
+ * 100%/no floor at the same 480px breakpoint those do, for the same reason:
+ * no width to spare on a phone. */
+.app__header-top--chat {
+  width: 80%;
+  min-width: var(--chat-column-min, 420px);
+  margin: 0 auto;
+}
+.app__logo {
+  font-size: var(--text-xl);
+}
+/* Reset the native button so it reads exactly like the plain h1 text used to,
+ * while still being a real, keyboard/AT-operable control (matches the other
+ * nav popup triggers rather than a div/span with a click handler). */
+.app__logo-button {
+  font: inherit;
+  font-family: inherit;
+  font-weight: inherit;
+  font-size: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  background: none;
+  border: none;
+  margin: 0;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.app__logo-button:hover:not(:disabled) {
+  color: var(--primary);
+}
+.app__logo-button:disabled {
+  cursor: default;
+}
+.app__header-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.app__repository-link {
+  text-decoration: none;
+}
+
+/* ---- Buttons ---- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  cursor: pointer;
+  min-height: 40px;
+}
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.button--primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.button--primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+.button--primary:active:not(:disabled) {
+  background: var(--primary-active);
+}
+.button--outline {
+  background: var(--surface);
+  border-color: var(--border);
+  color: var(--text);
+}
+.button--secondary {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text);
+}
+.button--danger {
+  background: var(--danger);
+  color: #fff;
+}
+.button--block {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--primary);
+  cursor: pointer;
+}
+.icon-button:disabled {
+  color: var(--secondary);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  background: none;
+  border: none;
+  padding: var(--space-1) 0;
+  color: var(--primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  min-height: 24px;
+}
+.link-button--inline {
+  display: inline;
+  padding: 0;
+  text-decoration: underline;
+}
+
+/* ---- Landing (6g) ---- */
+
+.landing {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-4);
+  padding: var(--space-8) var(--space-4);
+}
+.landing__heading {
+  font-size: var(--text-2xl);
+  max-width: 28ch;
+}
+.landing__meta {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 560px;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.landing__suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: 560px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--radius-full);
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.pill svg {
+  color: var(--primary);
+}
+
+/* ---- Composer ---- */
+
+.composer {
+  /* Same hardening as .dialog__panel above, for the visually-hidden <label>
+   * (Composer.tsx) that's a child of this element. */
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+}
+.composer__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-3);
+  transition: border-color 0.15s ease;
+}
+/* The field's own border stands in for a focus ring when the textarea inside
+ * it is focused, instead of the global red box-shadow ring. The field is
+ * already visually a single control, so a red glow around the whole thing on
+ * every keystroke read as an error state rather than a focus indicator. */
+.composer__field:focus-within {
+  border-color: var(--primary);
+}
+/* Landing-only ambient glow, replacing the old .landing::before panel-wide
+ * radial (which floated above the heading independent of any real element
+ * and, at its widest, still read as a gradient sitting "over" the page
+ * rather than belonging to anything). Three soft box-shadow layers wrap the
+ * composer's own rounded rectangle instead, tapering from a tighter/stronger
+ * one (--core) through a mid layer (--mid) to a wide, very faint one
+ * (--faint), so the glow visibly emanates from the input itself, on every
+ * side, following its border-radius for free. Three layers rather than two:
+ * see the token comments in styles.css for why (banding in dark mode). */
+.landing .composer__field {
+  box-shadow:
+    0 0 20px 0px var(--landing-glow-core),
+    0 0 60px 16px var(--landing-glow-mid),
+    0 0 130px 44px var(--landing-glow-faint);
+}
+.composer__input {
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: var(--text-base);
+  line-height: 1.5;
+  padding: 0;
+  max-height: 160px;
+}
+.composer__input:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.composer__input::placeholder {
+  color: var(--secondary);
+}
+
+/* Toolbar row: dictate + send, right-aligned. No attach control, uploads
+ * aren't supported, and no response-style control either (removed along with
+ * the feature). justify-content: flex-end, not space-between: with only one
+ * child group left in this row, space-between would pin it to the start
+ * instead of the end, since "space between two things" only means something
+ * when there are two things. Both controls share one height
+ * (--composer-control-h) so they line up. */
+.composer__toolbar {
+  --composer-control-h: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.composer__toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.composer__tool {
+  flex-shrink: 0;
+  width: var(--composer-control-h);
+  height: var(--composer-control-h);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: not-allowed; /* dictate is an inert placeholder for now */
+}
+.composer__tool:disabled {
+  opacity: 0.6;
+}
+.composer__send {
+  flex-shrink: 0;
+  width: var(--composer-control-h);
+  height: var(--composer-control-h);
+  border-radius: var(--radius-full);
+  border: none;
+  background: var(--primary);
+  color: var(--on-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.composer__send:disabled {
+  background: var(--border);
+  color: var(--secondary);
+  cursor: not-allowed;
+}
+.composer__footnote {
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--secondary);
+  text-align: center;
+}
+
+/* ---- Chat screen (6a) ----
+ * .chat is the non-scrolling frame for this view: .chat__scroll is the only
+ * part that scrolls (the transcript), and .chat__composer is a flex sibling
+ * that never scrolls with it, so the prompt input stays pinned in a full-width
+ * bar across the bottom of the screen regardless of transcript length. */
+.chat {
+  flex: 1;
+  min-height: 0;
+  /* height: 100% (in addition to flex:1/min-height:0) plus overflow: hidden
+   * is the actual fix for the "prompt input gets its own scrollbar" bug:
+   * .app__main is a flex column that *also* sets its own overflow-y: auto
+   * (for the landing screen, which has no other scroll region), so if this
+   * flex item's content were ever allowed to render taller than the space
+   * .app__main allots it, .app__main itself would start scrolling instead of
+   * (or in addition to) .chat__scroll below, dragging the "fixed" composer
+   * bar along with the scroll and exposing blank space above it exactly as
+   * reported. Capping .chat at exactly its allotted height and clipping
+   * overflow forces every pixel of overflow into .chat__scroll, which is the
+   * only element meant to scroll on this screen. */
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.chat__scroll {
+  /* position: relative makes this the containing block for any
+   * position:absolute descendant that doesn't establish its own (chiefly
+   * the .visually-hidden "You said:"/"Assistant said:" labels in
+   * Transcript.tsx). Without it, those labels have no positioned ancestor
+   * between them and the document root, so the browser computes their
+   * "static position" (the spot they'd occupy if position were static) in
+   * the page's own un-scrolled coordinate space rather than this box's —
+   * and that spot moves lower every time another turn is appended. Each one
+   * is invisible (clip-rect + 1x1px) but still occupies that computed
+   * position in the layout tree, so as the transcript grows past a few
+   * turns, they end up positioned hundreds of pixels below the viewport,
+   * inflating <html>'s scrollHeight far past its clientHeight. That's what
+   * was producing the reported second, native scrollbar on the page itself
+   * (separate from this element's own, correct one) which scrolled the
+   * whole document and exposed blank space below the "fixed" composer bar.
+   * Confirmed by measuring getBoundingClientRect() on every descendant
+   * with the browser's devtools protocol: the only elements whose boxes
+   * landed outside the viewport were these .visually-hidden spans, growing
+   * in lockstep with turn count. */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.chat__composer {
+  flex-shrink: 0;
+  width: 100%;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  padding: var(--space-3) var(--space-4);
+}
+/* Prompt input and transcript share one centered column width: ~80% of the
+ * available width, with a floor (--chat-column-min) so the line length stays
+ * readable instead of thinning out on medium screens. Below
+ * --chat-column-min's own breakpoint (see the 480px query further down) both
+ * revert to 100%/no min so a phone-width viewport never has to horizontally
+ * scroll to see them. */
+.chat__composer .composer {
+  width: 80%;
+  min-width: var(--chat-column-min, 420px);
+  max-width: none;
+  margin: 0 auto;
+}
+
+.transcript {
+  width: 80%;
+  min-width: var(--chat-column-min, 420px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+.turn__user {
+  background: var(--primary);
+  color: var(--on-primary);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-lg);
+  max-width: 80%;
+}
+.turn__assistant,
+.turn__error {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  max-width: 90%;
+  align-self: flex-start;
+  width: 100%;
+}
+.turn__assistant--loading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--secondary);
+}
+.turn__paragraph {
+  margin: 0 0 var(--space-3);
+}
+.turn__paragraph:last-child {
+  margin-bottom: 0;
+}
+.turn__bullets {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-6);
+}
+.turn__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+}
+.turn__role {
+  color: var(--secondary);
+}
+.turn__error {
+  border-color: var(--danger);
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+/* Citation marker: a small pill carrying the citation's number plus a short,
+ * hard-capped slice of its title (Transcript.tsx's truncateLabel —
+ * currently 14 characters plus "..."). Inline-marker only: the citations
+ * popup (CitationsDialog.tsx) deliberately doesn't repeat this number, since
+ * there it would just restate the position its <ol> already shows for free
+ * — there's no equivalent list here doing that job for the inline marker.
+ * The full label is still available to everyone: sighted users get it via
+ * the citations popup this opens, and assistive tech gets it immediately
+ * from the button's own aria-label (Transcript.tsx). */
+.citation-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 150px;
+  height: 22px;
+  padding: 0 var(--space-2);
+  margin: 0 2px;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--primary);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+}
+.citation-marker:hover {
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+}
+/* Bold + tinted so the number reads as a distinct "index" rather than the
+ * first couple of characters of the title next to it. flex-shrink: 0 keeps
+ * it from ever being the thing that gets squeezed if the pill's max-width
+ * and the label's own length disagree — the label (below) absorbs that via
+ * its ellipsis instead. */
+.citation-marker__number {
+  flex-shrink: 0;
+  color: var(--primary);
+  font-weight: 700;
+}
+.citation-marker__label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.escalation-notice {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  background: var(--escalation-bg);
+  color: var(--escalation);
+  border: 1px solid var(--escalation);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.escalation-notice p {
+  margin: 0;
+  color: var(--text);
+}
+.escalation-notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.loading-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.loading-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: loading-pulse 1.2s ease-in-out infinite;
+}
+.loading-dots span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.loading-dots span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+@keyframes loading-pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-dots span {
+    animation: none;
+    opacity: 0.7;
+  }
+}
+
+/* ---- Dialog ---- */
+
+/* Pop-in on every dialog built on this shared shell (Welcome, Citations, New
+ * chat, Settings, one rule for all four): @starting-style is what makes a
+ * transition possible at all here, since a native <dialog> jumps straight
+ * from not-rendered to rendered rather than from some prior CSS state a
+ * normal transition could animate from. `allow-discrete` on the
+ * display/overlay transitions is the same idea applied to closing: it holds
+ * the dialog in the render tree/top layer for the transition's duration
+ * instead of yanking it out the instant .close() runs, so the reverse
+ * (pop-out) plays too. No JS, no library: this is a plain CSS transition
+ * problem (an open/closed state and two known endpoints), not a layout or
+ * mount-order problem, which is the case where Motion's involved elsewhere in
+ * this app. Where @starting-style isn't supported, dialogs just open/close
+ * instantly as they did before: a plain fallback, not a broken one. Already
+ * covered by the app-wide prefers-reduced-motion rule in styles.css, since
+ * these are ordinary CSS transitions on elements matched by its `*` selector. */
+.dialog {
+  border: none;
+  border-radius: var(--radius-lg);
+  padding: 0;
+  max-width: min(560px, calc(100vw - 32px));
+  width: 100%;
+  max-height: min(80vh, 720px);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  opacity: 0;
+  transform: scale(0.96) translateY(12px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease,
+    overlay 0.18s ease allow-discrete,
+    display 0.18s ease allow-discrete;
+}
+.dialog[open] {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+}
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: scale(0.96) translateY(12px);
+  }
+}
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transition:
+    opacity 0.18s ease,
+    overlay 0.18s ease allow-discrete,
+    display 0.18s ease allow-discrete;
+}
+.dialog[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  .dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+.dialog__panel {
+  /* Hardening against the same escape described on .chat__scroll/
+   * .citations-panel__scroll above: this makes .dialog__panel (not the
+   * <dialog> element itself) the containing block for any .visually-hidden
+   * descendant elsewhere in a dialog's content (currently the Settings
+   * role/appearance radio inputs), so a future one added deeper in a
+   * dialog's content can't inflate the <dialog>'s own scrollHeight the same
+   * way. Doesn't change anything visually: .dialog__panel isn't itself an
+   * overflow container, and none of today's dialogs are tall enough for
+   * this to have been visibly broken already. */
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: min(80vh, 720px);
+}
+.dialog__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.dialog__title {
+  font-size: var(--text-lg);
+  text-transform: none;
+  letter-spacing: normal;
+}
+.dialog__close {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.dialog__body {
+  padding: var(--space-4);
+  overflow-y: auto;
+}
+/* Citations is the one dialog with its own internal scroll region
+ * (.citations-panel__scroll, below) rather than just letting long content
+ * scroll the whole body. Without this override, .dialog__body's own
+ * overflow-y: auto could ALSO start scrolling once the panel's content grew
+ * tall enough to exceed the dialog's max-height, producing the exact same
+ * "two independent scrollbars" bug as .app__main/.chat did (components.css,
+ * ".chat" rule) — scrolling the body would drag the whole panel, including
+ * the dot rail, up past the header, exposing blank space. :has() targets
+ * this one dialog body without needing a prop/className plumbed through
+ * Dialog.tsx just for this. Flex column + hidden overflow here forces every
+ * pixel of overflow into .citations-panel__scroll instead, the only region
+ * meant to scroll in this dialog. */
+.dialog__body:has(.citations-panel) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* A wider dialog for Citations specifically: the default 560px cap
+ * (.dialog above) reads cramped once policy titles, snippets, "Go to
+ * policy" buttons, and the dot rail are all in play. ~70% of the viewport,
+ * floored so it doesn't get uselessly narrow on a smaller laptop and capped
+ * so it doesn't sprawl on an ultrawide monitor; both the floor and the
+ * ceiling still yield to `100vw - 32px` so a phone-width viewport never
+ * forces horizontal overflow. The 600px floor and 960px ceiling are
+ * reasonable defaults, not measured against a real design spec — nudge them
+ * if they don't look right in practice. */
+.dialog--wide {
+  width: 70vw;
+  min-width: min(600px, calc(100vw - 32px));
+  max-width: min(960px, calc(100vw - 32px));
+}
+.dialog__hint {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  margin-top: 0;
+}
+.dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.dialog__actions--block {
+  justify-content: stretch;
+}
+/* New-chat dialog: the destructive-flow pair (Cancel/Discard) stays grouped
+ * and right-aligned, same as any other dialog's actions row; the download
+ * shortcut joins that same row instead of sitting alone above it, pinned to
+ * the opposite end so it doesn't read as part of the confirm/cancel choice. */
+.dialog__actions--split {
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.dialog__actions-group {
+  display: flex;
+  gap: var(--space-2);
+}
+@media (max-width: 480px) {
+  .dialog__actions--split {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dialog__actions--split .button {
+    justify-content: center;
+  }
+  .dialog__actions-group {
+    justify-content: flex-end;
+  }
+}
+
+.callout {
+  border-left: 3px solid var(--primary);
+  padding-left: var(--space-3);
+  margin: var(--space-4) 0 0;
+}
+.callout p {
+  margin: 0;
+  color: var(--secondary);
+}
+.callout strong {
+  color: var(--text);
+}
+
+.citations-group + .citations-group {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.citations-group__title {
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--secondary);
+  margin: 0 0 var(--space-1);
+}
+.citations-group__query {
+  font-style: italic;
+  color: var(--secondary);
+  margin: 0 0 var(--space-3);
+}
+.citations-list {
+  margin: 0;
+  padding-left: var(--space-4);
+  /* inside, not the default outside: with an outside marker, the "1."/"2."
+   * the browser draws for this <ol> sits in the list's own padding gutter,
+   * entirely outside each <li>'s border box — so .citations-list__item's
+   * background/box-shadow (below) never touched it, and the highlighted
+   * item's red tint+ring visibly excluded its own number. `inside` makes
+   * that marker the first bit of inline content *inside* the li's box
+   * instead, so it's included in that box's background/ring like everything
+   * else in the item. */
+  list-style-position: inside;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.citations-list__label {
+  font-weight: 600;
+}
+.citations-list__snippet {
+  color: var(--secondary);
+  margin: var(--space-1) 0;
+}
+.citations-list__item {
+  /* No negative margin here (there used to be one, to let the highlight
+   * background bleed flush with the group heading above it): a negative
+   * margin on an item inside a container that can end up with computed
+   * overflow-x: auto (any ancestor setting only overflow-y to a non-visible
+   * value makes the UA compute the other axis to auto per spec) can get
+   * clipped at the scroll container's zero-scroll edge instead of staying
+   * visible, which is the most likely cause of "Response N" and list items
+   * reading as cut off on the left. Padding without a matching negative
+   * margin keeps the highlight inset instead of flush, which is a smaller
+   * cosmetic trade-off than clipped text. */
+  border-radius: var(--radius-md);
+  padding: var(--space-2);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+}
+/* De-emphasised relative to .citations-list__label (bold, --text): this is
+ * position-in-list bookkeeping, not part of what the citation is called. */
+.citations-list__item::marker {
+  color: var(--secondary);
+  font-weight: 600;
+}
+/* The clicked-through-from-inline-marker citation: an outline plus a light
+ * tint rather than a solid fill, so the label/snippet text sitting on top of
+ * it keeps its normal contrast ratio (a solid --primary fill behind --text
+ * would not reliably clear 4.5:1 in both themes, see the contrast notes in
+ * styles.css) while still being clearly, non-colour-only distinguishable
+ * (a real box-shadow ring, not just a colour shift) per policy_db_reference.md
+ * section 6. */
+.citations-list__item--highlighted {
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.citations-list__go {
+  margin-top: var(--space-2);
+  min-height: 36px;
+  font-size: var(--text-sm);
+  /* Themed red rather than the neutral .button--outline it's built on: this
+   * is the one button in the popup that takes the user away from the app
+   * (external link, opens in a new tab), so it reads as a distinct action
+   * from the neutral nav-style outline buttons elsewhere (New chat,
+   * Download, Citations, Settings, Cancel). var(--primary) tracks whichever
+   * theme is active (light/dark each define their own accessible red), so
+   * this never needs a separate dark-mode override. */
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.citations-list__go:hover {
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+  border-color: var(--primary-hover);
+  color: var(--primary-hover);
+}
+
+/* ---- Citations popup: custom scrollbar (track + thumb) ----
+ * Replaces the scrollable list's native scrollbar with a minimal custom one
+ * — a thin track between two static end markers, and one thumb whose
+ * position tracks scroll progress — per Seb's low-fidelity wireframe. The
+ * list keeps scrolling natively (mouse wheel, touch, keyboard); only the
+ * browser's own scrollbar chrome is hidden (below), and the end markers
+ * additionally work as "scroll to top"/"scroll to bottom" buttons. */
+.citations-panel {
+  display: flex;
+  gap: var(--space-3);
+  flex: 1;
+  min-height: 0;
+}
+.citations-panel__scroll {
+  /* Same fix, same reason as .chat__scroll above: this is the containing
+   * block for the "opens in a new tab" .visually-hidden span on each "Go to
+   * policy" link. Without it, that span's static position was computed
+   * against the nearest positioned ancestor, which turned out to be the
+   * native <dialog> itself (browsers position an open modal <dialog> with
+   * position: fixed by default) rather than this scroll region — so it grew
+   * with every citation the same way the chat transcript's labels grew with
+   * every turn, inflating the *dialog's* scrollHeight and producing the
+   * native scrollbar on the dialog's right edge that scrolled independently
+   * of the custom rail/thumb next to it. */
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  /* No overflow-x rule needed beyond this: with the negative-margin item
+   * above removed, content no longer extends past this box's own edges, so
+   * the browser has nothing to auto-scroll horizontally in the first place. */
+  padding-right: var(--space-1);
+  scrollbar-width: none;
+}
+.citations-panel__scroll::-webkit-scrollbar {
+  display: none;
+}
+/* --rail-end-size is the end markers' diameter, and also how far the track
+ * and thumb travel are inset from the top/bottom of the rail — one number
+ * feeding all three, rather than three sizes that would drift out of sync
+ * if one ever changed without the others. */
+.citations-panel__rail {
+  --rail-end-size: 10px;
+  position: relative;
+  flex-shrink: 0;
+  width: 14px;
+}
+.citations-panel__rail-track {
+  position: absolute;
+  top: var(--rail-end-size);
+  bottom: var(--rail-end-size);
+  left: 50%;
+  width: 2px;
+  background: var(--border);
+  transform: translateX(-50%);
+  border-radius: var(--radius-full);
+}
+.citations-panel__rail-end {
+  position: absolute;
+  left: 50%;
+  width: var(--rail-end-size);
+  height: var(--rail-end-size);
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--border);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+.citations-panel__rail-end--top {
+  top: var(--rail-end-size);
+}
+.citations-panel__rail-end--bottom {
+  top: calc(100% - var(--rail-end-size));
+}
+.citations-panel__rail-end:hover {
+  background: var(--secondary);
+}
+.citations-panel__rail-end:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+/* Position driven by the --rail-fraction custom property CitationsDialog.tsx
+ * sets inline (0 at the top end marker's centre, 1 at the bottom one's) —
+ * plain scroll-position math in CSS via calc(), no per-frame layout reads
+ * from JS beyond the scroll/resize listeners already updating that number. */
+.citations-panel__rail-thumb {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--rail-end-size) + var(--rail-fraction, 0) * (100% - 2 * var(--rail-end-size)));
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--primary);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+/* ---- Settings ---- */
+
+.settings-section + .settings-section {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.settings-section__title {
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--secondary);
+  margin: 0 0 var(--space-3);
+}
+.settings-group {
+  border: none;
+  padding: 0;
+  margin: 0 0 var(--space-4);
+}
+.settings-group:last-child {
+  margin-bottom: 0;
+}
+.settings-group legend {
+  font-weight: 600;
+  margin-bottom: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settings-group__hint {
+  font-weight: 400;
+  font-size: var(--text-sm);
+  color: var(--secondary);
+}
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+/* A plain button with text, per your note. The radio semantics (native
+ * radiogroup keyboard behaviour: Tab into the group once, Arrow keys move
+ * and select between options, matching policy_db_reference.md section 6's
+ * "custom controls behave like their native equivalents") are kept by using
+ * a real <input type="radio"> under the hood, visually hidden with the
+ * existing .visually-hidden utility rather than a custom role="radio" button
+ * with hand-rolled arrow-key handling. Selected = red border + red text,
+ * no background tint, no visible dot. */
+.segmented__option {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+/* Selection is shown with color + border only, not a font-weight change:
+ * switching to a bolder weight changes each label's rendered width, which
+ * shifts every option after it in the wrapped row. Color/border carry the
+ * same "selected" meaning without moving anything. */
+.segmented__option:has(input:checked) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.segmented__option:has(input:focus-visible) {
+  box-shadow: var(--focus-ring);
+}
+
+/* Reduce Animations toggle: a real (visually-hidden) checkbox driving a
+ * switch-shaped span, same pattern as the segmented radios above (native
+ * input for keyboard/AT semantics, custom visuals via CSS/:has-adjacent
+ * rather than a hand-rolled role="switch" button). */
+.settings-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+.settings-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.settings-toggle__switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 40px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: var(--border);
+  transition: background-color 0.15s ease;
+}
+.settings-toggle__switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  transition: transform 0.15s ease;
+}
+.settings-toggle input:checked + .settings-toggle__switch {
+  background: var(--primary);
+}
+.settings-toggle input:checked + .settings-toggle__switch::before {
+  transform: translateX(18px);
+}
+.settings-toggle input:focus-visible + .settings-toggle__switch {
+  box-shadow: var(--focus-ring);
+}
+
+/* ---- Responsive ----
+ * Two breakpoints: a tablet/narrow-laptop step that tightens spacing but
+ * keeps every nav button's text visible, and a phone step where header
+ * buttons wrap onto their own row and the composer/dialogs shed side
+ * padding they can't spare at that width. Nothing here changes layout
+ * *strategy* (flex fill + one scroll container): that holds at every
+ * width from full-screen laptop down to a phone. */
+@media (max-width: 720px) {
+  .app__header {
+    padding: var(--space-3);
+  }
+  .app__header-actions {
+    gap: var(--space-1);
+  }
+  .button {
+    padding: var(--space-2) var(--space-3);
+  }
+}
+
+@media (max-width: 480px) {
+  .app__header-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .app__header-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .app__header-actions .button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .chat__scroll {
+    padding: var(--space-3);
+  }
+  .chat__composer {
+    padding: var(--space-2) var(--space-3);
+  }
+  /* The 80%-with-a-floor column is a laptop/tablet affordance: below this
+   * breakpoint there isn't width to spare, so the header, composer, and
+   * transcript column all drop the floor and go edge-to-edge instead of
+   * overflowing the viewport. */
+  .app__header-top--chat,
+  .chat__composer .composer,
+  .transcript {
+    width: 100%;
+    min-width: 0;
+  }
+  .turn__user,
+  .turn__assistant,
+  .turn__error {
+    max-width: 100%;
+  }
+  .landing {
+    padding: var(--space-6) var(--space-3);
+  }
+  .dialog__header,
+  .dialog__body {
+    padding: var(--space-3);
+  }
+  /* The dot rail is a laptop/tablet nicety; at phone width there's no width
+   * to spare for it next to the citations list, so it's dropped and the
+   * list falls back to its own (native) scrolling. */
+  .citations-panel__rail {
+    display: none;
+  }
+}

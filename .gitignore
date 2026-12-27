@@ -1,0 +1,11 @@
+chroma_db/
+windowed_chunks_report.json/
+chroma_poc_db/
+.venv/
+.env
+__pycache__
+output/
+audit_log.jsonl
+*.log
+/backend/tests/*-results.json
+/injection-live-results.json

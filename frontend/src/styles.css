@@ -1,0 +1,237 @@
+/* ---------------------------------------------------------------------------
+ * Tokens. Palette values are Seb's, with two changes flagged in chat rather
+ * than applied silently:
+ *
+ * 1. Dark --primary is #ea5650 (Seb's WCAG-tool value), not the brand
+ *    #e2231b, because plain crimson only reaches 3.4-4.0:1 on these dark
+ *    surfaces (policy_db_reference.md section 6 measured the same failure on
+ *    the old palette and is why design-system.md kept a separate accent-text
+ *    token in the first place).
+ * 2. Dark --secondary is bumped from #808080 to #888888: #808080 clears
+ *    4.5:1 on --bg (#121212) but only reaches ~4.22:1 on --surface (#1e1e1e),
+ *    which is where most secondary text (snippets, "Answering as Student",
+ *    the FAQ subtitle) actually sits. #888888 clears 4.5:1 on both.
+ *
+ * Caveat that's a CSS rule, not a token change: --primary is safe as a FILL
+ * with white text/icons (>=4.5:1 in both themes) and safe as an outline/icon
+ * colour, but a dark-mode button that fills with --primary and sets --on-primary
+ * text on top only reaches ~3.5:1, fine for an icon-only control (>=3:1,
+ * e.g. the send button), not for a filled button carrying a real text label.
+ * None of the mockups do that today; if one gets added, recheck it here.
+ * --------------------------------------------------------------------------- */
+
+@import url("https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=DM+Sans:wght@400;500;700&display=swap");
+
+:root {
+  --bg: #fafafa;
+  --surface: #ffffff;
+  --primary: #e2231b;
+  --primary-hover: #b51c16;
+  --primary-active: #881510;
+  --secondary: #666666;
+  --text: #242424;
+  --border: #cccccc;
+  --on-primary: #ffffff;
+  --link: #0474c6;
+  --escalation: #995b00;
+  --escalation-bg: #fff4e5;
+  --danger: #b51c16;
+
+  --font-display: "Oswald", sans-serif;
+  --font-body: "DM Sans", sans-serif;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.5rem;
+  --text-2xl: 2rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--primary) 55%, transparent);
+
+  /* Landing composer glow: fades from --primary to transparent over --bg, so
+   * it reads as "red to white" in light mode and "red to black" in dark mode
+   * without a second token per theme: it just rides whichever --primary/--bg
+   * pair is active. Feeds the three-layer box-shadow on .landing
+   * .composer__field (components.css) that wraps the input's own rounded
+   * rectangle, rather than an earlier version that floated a big radial
+   * gradient above the whole landing panel independent of any element.
+   *
+   * Three stops (core/mid/faint), not two: a browser's box-shadow blur is a
+   * fairly coarse approximation, and a 20%-to-transparent jump across only
+   * two rings showed visible banding at low luminance, i.e. worse in dark
+   * mode than light: perception is more sensitive to stepped brightness near
+   * black than near white, so the same two hard steps that were barely
+   * visible on a white background read as distinct rings on a near-black
+   * one. Three shallower steps spread over a longer total distance (see the
+   * larger blur/spread radii in components.css) fixes both complaints at
+   * once: less banding per step, and a longer visible transition. */
+  --landing-glow-core: color-mix(in srgb, var(--primary) 16%, transparent);
+  --landing-glow-mid: color-mix(in srgb, var(--primary) 7%, transparent);
+  --landing-glow-faint: color-mix(in srgb, var(--primary) 2.5%, transparent);
+
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --bg: #121212;
+  --surface: #1e1e1e;
+  --primary: #ea5650;
+  --primary-hover: #f17a75;
+  --primary-active: #f4938f;
+  --secondary: #888888;
+  --text: #dbdbdb;
+  --border: #333333;
+  --on-primary: #ffffff;
+  --link: #6cb4f5;
+  --escalation: #ffb04d;
+  --escalation-bg: #2a1f0f;
+
+  color-scheme: dark;
+}
+
+/* ---------------------------------------------------------------------------
+ * Base reset: reused close to verbatim from design-system.md section 5,
+ * which pulled it from the live latrobe.edu.au computed styles.
+ * --------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  box-sizing: border-box;
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-weight: 400;
+  font-size: var(--text-base);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Settings > Accessibility > "Reduce Animations" (App.tsx sets this
+ * attribute on <html>). Same effect as the prefers-reduced-motion block
+ * above, but driven by an explicit in-app toggle instead of (or in addition
+ * to) the OS setting, for anyone who wants animations off in this app
+ * specifically without changing their whole system's motion setting. This
+ * covers plain CSS transitions/animations (the dialog pop-in, the skip
+ * link, etc.); Motion's own WAAPI-driven animations (the header slide/fade,
+ * the composer's send-button reveal) are covered separately by
+ * MotionConfig's `reducedMotion` prop in App.tsx, since this rule can't
+ * reach those. */
+:root[data-reduce-motion="true"] {
+  scroll-behavior: auto;
+}
+:root[data-reduce-motion="true"] *,
+:root[data-reduce-motion="true"] *::before,
+:root[data-reduce-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+/* The one deliberate exception: the "waiting for a response" loading dots
+ * keep pulsing even with Reduce Animations on, per an explicit request, so a
+ * user with the toggle on still gets *some* visible sign a request is in
+ * flight rather than a silently frozen dot cluster. Higher specificity than
+ * the blanket rule above (an attribute selector + a class, vs. an attribute
+ * selector + `*`) wins regardless of source order, so this doesn't need to
+ * come after it for that reason, but it's placed here anyway, next to what
+ * it's overriding, for anyone reading top to bottom.
+ *
+ * This is intentionally scoped to the custom in-app toggle only: the
+ * pre-existing `prefers-reduced-motion` block above (the OS-level setting)
+ * still stops this animation and shows a static dot instead, which is a
+ * separate, deliberate accessibility decision this doesn't change. */
+:root[data-reduce-motion="true"] .loading-dots span {
+  animation-duration: 1.2s !important;
+  animation-iteration-count: infinite !important;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  margin: 0;
+}
+
+button,
+input {
+  font-family: inherit;
+  color: inherit;
+}
+
+/* Visible focus indicator everywhere, >=3:1 against both states
+ * (policy_db_reference.md section 6, 2.4.7 / 1.4.11). Never remove this
+ * without a compliant replacement. */
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--radius-sm);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--space-3);
+  top: -100px;
+  background: var(--primary);
+  color: var(--on-primary);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  z-index: 100;
+  transition: top 0.15s ease;
+}
+.skip-link:focus {
+  top: var(--space-3);
+}

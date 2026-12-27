@@ -1,0 +1,7 @@
+.venv
+policy_html
+policy_json
+pyrightconfig.json
+basedpyrightconfig.json
+__pycache__
+output/

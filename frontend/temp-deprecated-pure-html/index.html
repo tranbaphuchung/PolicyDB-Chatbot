@@ -1,0 +1,1952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<script>
+/* Always start in light mode, regardless of OS preference - previously
+   this followed prefers-color-scheme, so a user with dark mode set at the
+   OS level would see this site default to dark even though the intended
+   default is light. Users can still switch manually via the theme toggle -
+   this only changes what greets them on first load. */
+(function(){
+  document.documentElement.setAttribute("data-theme", "light");
+})();
+/* High contrast: unlike theme above, this DOES follow the OS/browser
+   signal on first load - prefers-contrast/forced-colors is an explicit
+   accessibility preference someone has already set at the system level,
+   not a general aesthetic choice like light/dark, so defaulting to
+   respecting it (same way prefers-reduced-motion already is elsewhere)
+   is the right call here even though theme intentionally ignores its
+   OS equivalent. Still fully overridable via the Settings toggle. */
+(function(){
+  const wantsHighContrast =
+    window.matchMedia("(prefers-contrast: more)").matches ||
+    window.matchMedia("(forced-colors: active)").matches;
+  if (wantsHighContrast) document.documentElement.setAttribute("data-contrast", "high");
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Policy DB | La Trobe University</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+
+/* =====================================================================
+   1. TOKENS
+   ===================================================================== */
+:root{
+  /* --- Brand colours (La Trobe) --- */
+  --ltu-red: #e2231b;
+  --ltu-black: #000000;
+  --ltu-white: #ffffff;
+  --ltu-gray-dark: #222222;
+  --ltu-gray-light: #f5f5f5;
+  --ltu-border: #e0e0e0;
+
+  /* --- Brand fonts --- */
+  --font-header: "Knockout 50 Welterweight", "Knockout", "Oswald", "Impact", sans-serif;
+  --font-body: "DM Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+
+  /* --- Spacing scale (not in brand spec - added for consistency, freely tunable) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* --- Radius scale --- */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-full: 999px;
+
+  /* --- Type scale --- */
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-md: 1.125rem;
+  --fs-xl: 1.75rem;
+  --fs-2xl: 2.5rem;
+  --fs-3xl: 3.25rem;
+  --lh-tight: 1.2;
+  --lh-normal: 1.6;
+
+  /* --- Motion --- */
+  --transition-fast: 150ms ease;
+  --transition-base: 220ms ease;
+  --transition-slow: 320ms ease;
+
+  /* --- Elevation --- */
+  --shadow-modal: 0 24px 60px rgba(0,0,0,0.45);
+
+  /* --- Structure --- */
+  --z-header: 20;
+  --z-overlay: 100;
+  --max-width-chat: 760px;
+  --border-width: 1px;
+
+  /* Semantic tokens. Light theme values live here as the default/fallback;
+     dark theme overrides are in [data-theme="dark"] below. */
+  --bg-page: var(--ltu-white);
+  --bg-elevated: var(--ltu-white);
+  --text-primary: var(--ltu-black);
+  --text-secondary: color-mix(in srgb, var(--ltu-black) 60%, transparent);
+  --border-color: var(--ltu-border);
+  --overlay-scrim: rgba(0,0,0,0.4);
+
+  /* Buttons / focus rings / borders - safe on any surface */
+  --accent: var(--ltu-red);
+  /* Inline text/links on light surfaces. Red on white clears WCAG AA on its
+     own, so no lightening needed (compare the dark-theme override below). */
+  --accent-text: var(--ltu-red);
+
+  /* Chat bubbles */
+  --bubble-user-bg: var(--ltu-red);
+  --bubble-user-text: var(--ltu-white);
+  --bubble-bot-bg: var(--ltu-gray-light);
+  --bubble-bot-text: var(--ltu-black);
+  --bubble-citation-color: var(--ltu-red); /* bot bubble bg is always light, plain red reads fine here */
+}
+
+html[data-theme="dark"]{
+  --bg-page: var(--ltu-black);
+  --bg-elevated: var(--ltu-gray-dark);      /* header bar, composer shell, modal cards */
+  --text-primary: var(--ltu-white);          /* brand doc lists white as "text on black surfaces" */
+  --text-secondary: color-mix(in srgb, var(--ltu-white) 65%, transparent);
+  --border-color: color-mix(in srgb, var(--ltu-white) 14%, transparent);
+  --overlay-scrim: rgba(0,0,0,0.65);
+  /* Plain red on near-black fails WCAG AA for body text (~3.4-4.5:1),
+     so it's lightened here just enough to stay legible. */
+  --accent-text: color-mix(in srgb, var(--ltu-red) 78%, white);
+}
+
+/* HIGH CONTRAST - independent of light/dark (data-contrast="high" combines
+   with either data-theme value). Applied when the person turns it on in
+   Settings, OR automatically on first load if the OS reports a contrast
+   preference (see the head script) - same "respect the system signal but
+   let the person override" pattern prefers-reduced-motion already gets
+   below. --text-secondary in the base theme is a translucent mix (60-65%
+   opacity) which reads fine for most people but is exactly the kind of
+   "technically passes AA, still hard to read" text a low-vision person
+   opts INTO high contrast to avoid - this block makes secondary text
+   fully opaque, thickens borders so structure doesn't rely on subtle
+   1px/low-opacity lines, and widens the focus ring so keyboard focus is
+   unambiguous even at a glance. */
+html[data-contrast="high"]{
+  --text-secondary: var(--text-primary);
+  --border-color: var(--text-primary);
+}
+html[data-contrast="high"]:not([data-theme="dark"]){
+  --accent-text: color-mix(in srgb, var(--ltu-red) 85%, black); /* darkened further than base light theme for extra margin above AA */
+}
+html[data-contrast="high"][data-theme="dark"]{
+  --accent-text: color-mix(in srgb, var(--ltu-red) 88%, white);
+}
+html[data-contrast="high"] :focus-visible{
+  outline-width: 3px;
+  outline-offset: 3px;
+}
+html[data-contrast="high"] .composer,
+html[data-contrast="high"] .modal,
+html[data-contrast="high"] .message-bubble,
+html[data-contrast="high"] .icon-btn,
+html[data-contrast="high"] .btn{
+  border-width: 2px !important;
+}
+
+/* FORCED COLORS (Windows High Contrast Mode, some browser high-contrast
+   extensions) - the OS strips background-images/gradients/box-shadows and
+   substitutes a small system palette here, so anything relying ONLY on
+   those to read as an interactive control can silently disappear. This
+   doesn't replace the manual toggle above (forced-colors is a different,
+   OS-driven mechanism) - it's a safety net so the app stays usable if
+   someone reaches it via Windows' forced-colors mode with our toggle off. */
+@media (forced-colors: active){
+  .icon-btn, .btn, .example-chip, .composer, .message-bubble{
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+    background: ButtonFace;
+    color: ButtonText;
+  }
+  .theme-toggle, .role-group input[type="radio"] + label{
+    forced-color-adjust: auto; /* let the OS render these as its native switch/radio controls rather than our custom skin */
+  }
+  :focus-visible{ outline: 2px solid Highlight; }
+}
+
+/* Screen-reader-only content - visually hidden but still reachable by
+   assistive tech, used for the chat completion announcer (see
+   #srAnnouncer) and any other text that exists purely to give TalkBack/
+   other screen readers context that's otherwise conveyed visually. */
+.sr-only{
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Skip link - standard pattern: off-screen until it receives keyboard
+   focus (Tab is usually the very first thing a keyboard user does), then
+   snaps into view above everything else. Lets someone bypass the header's
+   icon buttons every single visit rather than tabbing through all of them
+   to reach the actual input. */
+.skip-link{
+  position: absolute;
+  top: -100px;
+  left: var(--space-3);
+  z-index: 1000;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition: top var(--transition-base);
+}
+.skip-link:focus{
+  top: var(--space-3);
+}
+
+/* =====================================================================
+   2. RESET
+   ===================================================================== */
+*, *::before, *::after{ box-sizing: border-box; }
+html, body{ height: 100%; }
+body{
+  margin: 0;
+  font-family: var(--font-body);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  transition: background var(--transition-base), color var(--transition-base);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3{ font-family: var(--font-header); margin: 0; letter-spacing: 0.01em; }
+p{ margin: 0; }
+button{ font-family: inherit; }
+textarea{ font-family: inherit; }
+:focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+}
+
+/* =====================================================================
+   3. APP SHELL / HEADER
+   ===================================================================== */
+.app{
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.app-header{
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--space-5);
+  z-index: var(--z-header);
+  pointer-events: none; /* only children re-enable, keeps landing centered content clickable */
+}
+.app-header > *{ pointer-events: auto; }
+
+.header-brand{
+  font-family: var(--font-header);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity var(--transition-base), transform var(--transition-base);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  pointer-events: none; /* inert until visible in chat view */
+  border-radius: var(--radius-sm);
+}
+.header-brand.is-visible{ opacity: 1; transform: translateY(0); pointer-events: auto; cursor: pointer; }
+.header-brand.is-visible:hover{ opacity: 0.8; }
+.header-brand .demo-tag{
+  font-family: var(--font-body);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  color: var(--accent-text);
+  border: 1px solid var(--accent-text);
+  border-radius: var(--radius-full);
+  padding: 1px var(--space-2);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.header-actions{
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.icon-btn{
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-full);
+  border: var(--border-width) solid var(--border-color);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background var(--transition-fast), transform var(--transition-fast), border-color var(--transition-fast);
+}
+.icon-btn:hover{ border-color: var(--accent); transform: translateY(-1px); }
+.icon-btn:active{ transform: translateY(0); }
+.icon-btn svg{ width: 18px; height: 18px; }
+
+/* =====================================================================
+   4. VIEWS
+   ===================================================================== */
+.view{ flex: 1; min-height: 0; }
+.view[hidden]{ display: none !important; }
+
+/* --- Landing view: centered, Claude-new-chat style --- */
+.landing-view{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+}
+.landing-content{
+  width: 100%;
+  max-width: var(--max-width-chat);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-5);
+  animation: fadeUp var(--transition-slow) ease both;
+}
+@keyframes fadeUp{
+  from{ opacity: 0; transform: translateY(10px); }
+  to{ opacity: 1; transform: translateY(0); }
+}
+.brand-title{
+  font-size: var(--fs-3xl);
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.brand-subtitle{
+  font-size: var(--fs-md);
+  color: var(--text-secondary);
+  margin-top: calc(var(--space-3) * -1);
+}
+
+/* --- Chat view --- */
+.chat-view{
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.chat-scroll{
+  flex: 1;
+  overflow-y: auto;
+  padding: calc(64px + var(--space-5)) var(--space-4) var(--space-4);
+  scroll-behavior: smooth;
+}
+.message-list{
+  width: 100%;
+  max-width: var(--max-width-chat);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* =====================================================================
+   5. COMPOSER
+   ===================================================================== */
+.composer{
+  width: 100%;
+  max-width: var(--max-width-chat);
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  background: var(--bg-elevated);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  transition: border-color var(--transition-fast);
+}
+.composer:focus-within{ border-color: var(--accent); }
+.composer textarea{
+  flex: 1;
+  resize: none;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--fs-base);
+  line-height: var(--lh-normal);
+  padding: var(--space-2) 0;
+  max-height: 160px;
+}
+.composer textarea:focus-visible{
+  outline: none; /* composer already shows focus via its border-color change */
+}
+.composer textarea::placeholder{ color: var(--text-secondary); }
+
+.send-btn{
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--ltu-white);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: filter var(--transition-fast), transform var(--transition-fast);
+}
+.send-btn:hover{ filter: brightness(1.12); }
+.send-btn:active{ transform: scale(0.94); }
+.send-btn:disabled{ opacity: 0.4; cursor: not-allowed; }
+.send-btn svg{ width: 18px; height: 18px; }
+
+.composer-bar{
+  padding: var(--space-3) var(--space-4) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  background: linear-gradient(to bottom, transparent, var(--bg-page) 30%);
+}
+
+.escalation-note{
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  text-align: center;
+}
+.current-role-note{
+  font-weight: 600;
+  opacity: 0.85;
+}
+.citation-entry-link{
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.escalation-note a{
+  color: var(--accent-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* --- Example question chips (landing view only) --- */
+.example-chips{
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  max-width: var(--max-width-chat);
+}
+.example-chip{
+  border: 1px dashed var(--accent-text);
+  background: transparent;
+  color: var(--accent-text);
+  border-radius: var(--radius-full);
+  padding: var(--space-2) var(--space-4);
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+  transition: background var(--transition-fast), transform var(--transition-fast);
+}
+.example-chip:hover{
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  transform: translateY(-1px);
+}
+.example-chip:active{ transform: translateY(0); }
+
+/* =====================================================================
+   6. MESSAGES
+   ===================================================================== */
+.message{
+  display: flex;
+  max-width: 88%;
+  animation: fadeUp var(--transition-base) ease both;
+}
+.message--user{ align-self: flex-end; }
+.message--bot{ align-self: flex-start; flex-direction: column; gap: var(--space-2); }
+
+.bubble{
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-base);
+  line-height: var(--lh-normal);
+}
+.bubble p{ margin: 0; }
+.bubble p + p{ margin-top: var(--space-3); }
+.bubble ul{
+  margin: var(--space-2) 0;
+  padding-left: 1.3em;
+}
+.bubble ul + p, .bubble p + ul{ margin-top: var(--space-3); }
+.bubble li{ margin: var(--space-1) 0; }
+.bubble li::marker{ color: var(--bubble-citation-color); }
+.bubble strong{ font-weight: 700; }
+.message--user .bubble{
+  background: var(--bubble-user-bg);
+  color: var(--bubble-user-text);
+  border-bottom-right-radius: var(--space-1);
+}
+.message--bot .bubble{
+  background: var(--bubble-bot-bg);
+  color: var(--bubble-bot-text);
+  border-bottom-left-radius: var(--space-1);
+}
+.message--bot .bubble.is-typing::after{
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: currentColor;
+  animation: blink 0.85s steps(1) infinite;
+}
+@keyframes blink{ 0%, 49%{ opacity: 1; } 50%, 100%{ opacity: 0; } }
+
+.citation-marker{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.8em;
+  height: 1.5em;
+  padding: 0 0.45em;
+  margin: 0 2px;
+  border: none;
+  border-radius: 999px;
+  background: var(--bubble-citation-color);
+  color: white;
+  font-weight: 700;
+  font-size: 0.7em;
+  line-height: 1;
+  vertical-align: super;
+  cursor: pointer;
+  transition: transform var(--transition-fast), filter var(--transition-fast);
+}
+.citation-marker:hover{ filter: brightness(1.15); transform: translateY(-1px); }
+
+/* --- Escalation card --- */
+.escalation-card{
+  align-self: flex-start;
+  max-width: 100%;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg-elevated));
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  animation: fadeUp var(--transition-base) ease both;
+}
+.escalation-card svg{ flex-shrink: 0; width: 20px; height: 20px; color: var(--accent); margin-top: 2px; }
+.escalation-card h4{
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  margin-bottom: var(--space-1);
+}
+.escalation-card p{ font-size: var(--fs-sm); color: var(--text-secondary); line-height: var(--lh-normal); margin: 0; }
+.escalation-card p + p{ margin-top: var(--space-2); }
+.escalation-contact-line{ font-size: var(--fs-xs) !important; opacity: 0.8; }
+
+/* =====================================================================
+   7. MODALS (shared: welcome / settings / citations)
+   ===================================================================== */
+.modal-overlay{
+  position: fixed;
+  inset: 0;
+  background: var(--overlay-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  z-index: var(--z-overlay);
+  animation: overlayIn var(--transition-fast) ease both;
+}
+.modal-overlay[hidden]{ display: none !important; }
+@keyframes overlayIn{ from{ opacity: 0; } to{ opacity: 1; } }
+
+.modal{
+  width: 100%;
+  max-width: 480px;
+  max-height: min(640px, 85vh);
+  background: var(--bg-elevated);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  animation: modalIn var(--transition-base) cubic-bezier(.2,.8,.2,1) both;
+}
+@keyframes modalIn{
+  from{ opacity: 0; transform: translateY(12px) scale(0.98); }
+  to{ opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.modal-header{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5) var(--space-5) var(--space-3);
+}
+.modal-header h2{ font-size: var(--fs-xl); }
+.modal-close{ width: 34px; height: 34px; }
+
+.modal-body{
+  padding: 0 var(--space-5) var(--space-5);
+  overflow-y: auto;
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+  color: var(--text-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.modal-body strong{ color: var(--text-primary); }
+
+.btn{
+  border: none;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--fs-base);
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter var(--transition-fast), transform var(--transition-fast);
+}
+.btn--primary{ background: var(--accent); color: var(--ltu-white); }
+.btn--primary:hover{ filter: brightness(1.1); }
+.btn--primary:active{ transform: scale(0.98); }
+.btn--secondary{
+  background: transparent;
+  border: var(--border-width) solid var(--border-color);
+  color: var(--text-primary);
+}
+.btn--secondary:hover{ border-color: var(--accent); }
+.btn--text{
+  background: transparent;
+  color: var(--text-secondary);
+  border: var(--border-width) solid var(--border-color);
+}
+.btn--text:hover{ color: var(--text-primary); border-color: var(--accent); }
+
+/* --- Shared modal footer action row (new-chat confirmation, etc.) --- */
+.modal-actions{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+  border-top: var(--border-width) solid var(--border-color);
+  overflow-x: auto; /* safety net on very narrow screens rather than wrapping out of order */
+}
+.modal-actions .btn{
+  padding: var(--space-3) var(--space-4);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.checkbox-row{
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+}
+.checkbox-row input[type="checkbox"]{
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* --- Welcome modal specifics --- */
+.modal--welcome{ padding-bottom: var(--space-5); }
+.modal--welcome .modal-header{ padding-bottom: var(--space-2); }
+.modal--welcome .btn{ margin: 0 var(--space-5); }
+.demo-note{
+  border-left: 3px solid var(--accent);
+  padding-left: var(--space-3);
+  color: var(--text-primary);
+  font-size: var(--fs-xs);
+}
+
+/* --- Settings modal specifics --- */
+.setting-row{
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) 0;
+  border-top: var(--border-width) solid var(--border-color);
+}
+.setting-row:first-child{ border-top: none; }
+.setting-label{ color: var(--text-primary); font-size: var(--fs-base); font-weight: 500; }
+
+.theme-toggle{
+  position: relative;
+  width: 52px;
+  height: 30px;
+  border-radius: var(--radius-full);
+  border: var(--border-width) solid var(--border-color);
+  background: var(--bg-page);
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+.theme-toggle::after{
+  content: "";
+  position: absolute;
+  top: 3px; left: 3px;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  transition: transform var(--transition-base);
+}
+.theme-toggle[aria-checked="true"]::after{ transform: translateX(22px); }
+
+/* --- Role dropdown (Settings) --- */
+.setting-label-group{ display: flex; flex-direction: column; gap: 2px; }
+.setting-hint{ font-size: var(--fs-xs); color: var(--text-secondary); }
+
+/* Styled to match .btn--secondary (transparent fill, bordered), with a
+   CSS-only chevron instead of an SVG so it can use var() for its color. */
+
+/* --- Role selector: pill-style radio group. Used in two places (landing
+   page and Settings) - same markup pattern, same styling, kept in sync via
+   setRole() so it doesn't matter which one a user changes it from. Native
+   radio inputs for accessibility/keyboard nav, visually hidden and replaced
+   with styled labels so it reads as a segmented control, not a checklist. */
+.role-group{
+  display: inline-flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.role-group input[type="radio"]{
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.role-group label{
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-full);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), background var(--transition-fast), color var(--transition-fast);
+}
+.role-group label:hover{ border-color: var(--accent); }
+.role-group input[type="radio"]:checked + label{
+  background: var(--accent);
+  border-color: var(--accent);
+  color: white;
+}
+.role-group input[type="radio"]:focus-visible + label{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.role-group-wrap{ display: flex; flex-direction: column; align-items: center; gap: var(--space-2); border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.role-group{ border: 0; margin: 0; padding: 0; min-width: 0; }
+.role-group-title{ font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); }
+
+/* --- Citations modal specifics --- */
+.citations-body{ gap: var(--space-5); }
+.citation-group{ display: flex; flex-direction: column; gap: var(--space-3); }
+.citation-group-title{
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-primary);
+}
+.citation-entry{
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) 0;
+  border-top: var(--border-width) solid var(--border-color);
+  transition: background var(--transition-fast);
+  scroll-margin-top: var(--space-4);
+}
+.citation-entry:first-child{ border-top: none; padding-top: 0; }
+.citation-entry.is-highlighted{
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.citation-entry-header{
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.citation-entry-badge{
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 999px;
+  background: var(--bubble-citation-color);
+  color: white;
+  font-weight: 700;
+  font-size: var(--fs-xs);
+}
+.citation-entry-label{ font-weight: 700; color: var(--text-primary); font-size: var(--fs-sm); }
+.citation-entry-snippet{ margin-top: var(--space-1); margin-left: calc(1.5em + var(--space-2)); font-style: italic; }
+.empty-state{ text-align: center; padding: var(--space-6) 0; }
+
+/* =====================================================================
+   8. RESPONSIVE
+   ===================================================================== */
+@media (max-width: 560px){
+  .app-header{ padding: 0 var(--space-3); height: 56px; }
+  .brand-title{ font-size: var(--fs-2xl); }
+  .chat-scroll{ padding-top: calc(56px + var(--space-4)); }
+  .message{ max-width: 96%; }
+  .modal{ max-height: 90vh; }
+}
+</style>
+</head>
+<body>
+
+<a href="#" class="skip-link" id="skipLink">Skip to message box</a>
+
+<div class="app">
+
+  <!-- ===================== HEADER (persistent, all screens) ===================== -->
+  <header class="app-header">
+    <span class="header-brand" id="headerBrand" role="button" tabindex="-1" aria-label="Start a new chat">
+      Policy DB <span class="demo-tag">Demo</span>
+    </span>
+    <div class="header-actions">
+      <button class="icon-btn" id="newChatBtn" aria-label="Start a new chat" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+      </button>
+      <button class="icon-btn" id="citationsBtn" aria-label="View cited policies" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      </button>
+      <button class="icon-btn" id="downloadBtn" aria-label="Download chat session" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+      <button class="icon-btn" id="settingsBtn" aria-label="Open settings" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================== LANDING VIEW ===================== -->
+  <main class="view landing-view" id="landingView">
+    <div class="landing-content">
+      <h1 class="brand-title">Policy DB</h1>
+      <p class="brand-subtitle">Ask a question about La Trobe University policy</p>
+      <form class="composer composer--landing" id="landingForm">
+        <textarea id="landingInput" placeholder="Ask about a policy…" rows="1" required></textarea>
+        <button type="submit" class="send-btn" aria-label="Send question">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+        </button>
+      </form>
+      <div class="example-chips" id="exampleChips">
+        <button type="button" class="example-chip" data-query="How much annual leave am I entitled to, and how do I apply for it?">"Annual leave entitlements"</button>
+        <button type="button" class="example-chip" data-query="What's the dress code for graduation ceremonies, and does it vary by faculty?">"Graduation dress code"</button>
+        <button type="button" class="example-chip" data-query="How do I appeal a university decision or lodge a formal grievance?">"How to appeal a decision"</button>
+      </div>
+      <fieldset class="role-group-wrap">
+        <legend class="role-group-title">I am a...</legend>
+        <div class="role-group" id="roleGroupLanding">
+          <input type="radio" name="roleLanding" id="roleLanding-student" value="student">
+          <label for="roleLanding-student">Student</label>
+          <input type="radio" name="roleLanding" id="roleLanding-hdr" value="hdr">
+          <label for="roleLanding-hdr">HDR Student</label>
+          <input type="radio" name="roleLanding" id="roleLanding-staff" value="staff">
+          <label for="roleLanding-staff">Staff</label>
+        </div>
+      </fieldset>
+      <p class="escalation-note">Can't find what you need? <a href="#" id="escalationLinkLanding">Contact details - pending confirmation</a></p>
+    </div>
+  </main>
+
+  <!-- ===================== CHAT VIEW ===================== -->
+  <main class="view chat-view" id="chatView" hidden>
+    <div class="chat-scroll" id="chatScroll">
+      <div class="message-list" id="messageList"></div>
+    </div>
+    <!-- Deliberately NOT aria-live itself: the visual typing animation
+         mutates #messageList character-by-character, and a live region
+         over that would fire a screen-reader announcement per character.
+         Instead, once a bot message finishes typing, its full final text
+         is written here in one shot - see finishTypingAnnouncement() -
+         so TalkBack/other screen readers get one clean announcement of
+         the complete answer instead of a stream of fragments. -->
+    <div id="srAnnouncer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+    <div class="composer-bar">
+      <form class="composer composer--chat" id="chatForm">
+        <textarea id="chatInput" placeholder="Ask a follow-up…" rows="1" required></textarea>
+        <button type="submit" class="send-btn" aria-label="Send question">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+        </button>
+      </form>
+      <p class="escalation-note"><span id="currentRoleNote" class="current-role-note"></span> · Can't find what you need? <a href="#" id="escalationLinkChat">Contact details - pending confirmation</a></p>
+    </div>
+  </main>
+
+  <!-- ===================== WELCOME MODAL ===================== -->
+  <div class="modal-overlay" id="welcomeOverlay">
+    <div class="modal modal--welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
+      <div class="modal-header">
+        <h2 id="welcomeTitle">Welcome to Policy DB</h2>
+      </div>
+      <div class="modal-body">
+        <p><strong>What this is:</strong> an AI assistant for asking questions about La Trobe University policy in plain language. Every answer is paired with citations back to the source policy - use the citations button (top right) any time to see exactly where an answer came from.</p>
+        <p><strong>Response style:</strong> pick Student, HDR Student, or Staff on the home screen (or in Settings, top right, any time) - response length and tone adjust to match, so staff get concise answers while students get more explanation.</p>
+        <p><strong>Sessions aren't saved.</strong> If you want to keep a record of this conversation, use the download button (top right) to export it as a Markdown file before you close the tab. Saved session history may be added in a future version.</p>
+        <p><strong>If the assistant can't help:</strong> escalation contact details will appear here and beside the message box once confirmed by the project's La Trobe contacts.</p>
+        <p class="demo-note"><strong>Demo mode:</strong> this build is a UI/UX preview for the project tradeshow. Responses, citations, and sources shown are illustrative placeholders, not live data from the La Trobe Policy Database.</p>
+      </div>
+      <button class="btn btn--primary" id="welcomeCloseBtn">Get started</button>
+    </div>
+  </div>
+
+  <!-- ===================== SETTINGS MODAL ===================== -->
+  <div class="modal-overlay" id="settingsOverlay" hidden>
+    <div class="modal modal--settings" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+      <div class="modal-header">
+        <h2 id="settingsTitle">Settings</h2>
+        <button class="icon-btn modal-close" id="settingsCloseBtn" aria-label="Close settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="setting-row">
+          <span class="setting-label">Dark mode</span>
+          <button class="theme-toggle" id="themeToggle" role="switch" aria-checked="false" aria-label="Toggle dark mode"></button>
+        </div>
+        <div class="setting-row">
+          <span class="setting-label">High contrast</span>
+          <button class="theme-toggle" id="contrastToggle" role="switch" aria-checked="false" aria-label="Toggle high contrast mode"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label-group">
+            <span class="setting-label">Response style (role)</span>
+            <span class="setting-hint" id="roleHint">Plain-language, explanatory answers</span>
+          </div>
+          <fieldset class="role-group" id="roleGroupSettings">
+            <legend class="sr-only">Response style (role)</legend>
+            <input type="radio" name="roleSettings" id="roleSettings-student" value="student">
+            <label for="roleSettings-student">Student</label>
+            <input type="radio" name="roleSettings" id="roleSettings-hdr" value="hdr">
+            <label for="roleSettings-hdr">HDR Student</label>
+            <input type="radio" name="roleSettings" id="roleSettings-staff" value="staff">
+            <label for="roleSettings-staff">Staff</label>
+          </fieldset>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== CITATIONS MODAL ===================== -->
+  <div class="modal-overlay" id="citationsOverlay" hidden>
+    <div class="modal modal--citations" role="dialog" aria-modal="true" aria-labelledby="citationsTitle">
+      <div class="modal-header">
+        <h2 id="citationsTitle">Cited Policies</h2>
+        <button class="icon-btn modal-close" id="citationsCloseBtn" aria-label="Close citations">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body citations-body" id="citationsBody">
+        <p class="empty-state" id="citationsEmpty">No citations yet - ask a question to see sources here.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== NEW CHAT CONFIRMATION MODAL ===================== -->
+  <div class="modal-overlay" id="newChatOverlay" hidden>
+    <div class="modal modal--new-chat" role="dialog" aria-modal="true" aria-labelledby="newChatTitle">
+      <div class="modal-header">
+        <h2 id="newChatTitle">Start a new chat?</h2>
+        <button class="icon-btn modal-close" id="newChatCloseBtn" aria-label="Close">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p>Starting a new chat permanently deletes the current conversation - it can't be recovered afterwards. Sessions aren't saved between chats.</p>
+        <p>Download a copy first if you want to keep a record.</p>
+        <label class="checkbox-row" for="skipNewChatWarning">
+          <input type="checkbox" id="skipNewChatWarning">
+          <span>Don't show this warning again</span>
+        </label>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn--text" id="newChatCancelBtn">Cancel</button>
+        <button class="btn btn--secondary" id="newChatDownloadBtn">Download chat</button>
+        <button class="btn btn--primary" id="newChatConfirmBtn">Start new chat</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ===================================================================
+     STATE
+     =================================================================== */
+  const state = {
+    theme: "light",
+    contrast: "normal",
+    role: "student",
+    sessionStarted: false,
+    messages: [],       // { id, role, text, citations:[{id,label,snippet}], escalation }
+    citationSeq: 0,
+    messageSeq: 0,
+    skipNewChatWarning: false
+  };
+
+  /* ===================================================================
+     DOM REFS
+     =================================================================== */
+  const el = {
+    html: document.documentElement,
+    headerBrand: document.getElementById("headerBrand"),
+    landingView: document.getElementById("landingView"),
+    chatView: document.getElementById("chatView"),
+    landingForm: document.getElementById("landingForm"),
+    landingInput: document.getElementById("landingInput"),
+    exampleChips: document.querySelectorAll("#exampleChips .example-chip"),
+    chatForm: document.getElementById("chatForm"),
+    chatInput: document.getElementById("chatInput"),
+    chatScroll: document.getElementById("chatScroll"),
+    messageList: document.getElementById("messageList"),
+
+    welcomeOverlay: document.getElementById("welcomeOverlay"),
+    welcomeCloseBtn: document.getElementById("welcomeCloseBtn"),
+
+    settingsBtn: document.getElementById("settingsBtn"),
+    settingsOverlay: document.getElementById("settingsOverlay"),
+    settingsCloseBtn: document.getElementById("settingsCloseBtn"),
+    themeToggle: document.getElementById("themeToggle"),
+    contrastToggle: document.getElementById("contrastToggle"),
+    srAnnouncer: document.getElementById("srAnnouncer"),
+    skipLink: document.getElementById("skipLink"),
+
+    roleGroupLanding: document.getElementById("roleGroupLanding"),
+    roleGroupSettings: document.getElementById("roleGroupSettings"),
+    roleHint: document.getElementById("roleHint"),
+    currentRoleNote: document.getElementById("currentRoleNote"),
+
+    citationsBtn: document.getElementById("citationsBtn"),
+    citationsOverlay: document.getElementById("citationsOverlay"),
+    citationsCloseBtn: document.getElementById("citationsCloseBtn"),
+    citationsBody: document.getElementById("citationsBody"),
+    citationsEmpty: document.getElementById("citationsEmpty"),
+
+    downloadBtn: document.getElementById("downloadBtn"),
+
+    newChatBtn: document.getElementById("newChatBtn"),
+    newChatOverlay: document.getElementById("newChatOverlay"),
+    newChatCloseBtn: document.getElementById("newChatCloseBtn"),
+    newChatCancelBtn: document.getElementById("newChatCancelBtn"),
+    newChatDownloadBtn: document.getElementById("newChatDownloadBtn"),
+    newChatConfirmBtn: document.getElementById("newChatConfirmBtn"),
+    skipNewChatWarningCheckbox: document.getElementById("skipNewChatWarning"),
+
+    escalationLinks: document.querySelectorAll("#escalationLinkLanding, #escalationLinkChat")
+  };
+
+  /* ===================================================================
+     MODAL HELPERS (shared by welcome / settings / citations)
+     =================================================================== */
+  let modalReturnFocus = null;   // element to refocus once the currently-open modal closes
+  let modalKeydownHandler = null; // Tab-trap listener for the currently-open modal, removed on close
+
+  function setBackgroundInert(isInert){
+    // Modals are DOM siblings of these nodes inside .app (not descendants),
+    // so .app itself can't just be made inert wholesale - that would inert
+    // the modal too. Listing the actual background regions explicitly is
+    // more resilient than trying to compute "everything except modals"
+    // dynamically. inert (not just aria-hidden) both removes these from
+    // the accessibility tree AND makes them genuinely unfocusable/
+    // unclickable while a modal is open - a real, not just announced,
+    // guarantee that Tab (or a TalkBack swipe) can't leave the modal.
+    [document.querySelector(".app-header"), el.landingView, el.chatView].forEach(node => {
+      if (!node) return;
+      if (isInert) node.setAttribute("inert", "");
+      else node.removeAttribute("inert");
+    });
+  }
+
+  function getFocusable(container){
+    return Array.from(container.querySelectorAll(
+      'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    )).filter(elm => elm.offsetParent !== null); // skip anything hidden/collapsed
+  }
+
+  function openModal(overlay){
+    modalReturnFocus = document.activeElement;
+    overlay.hidden = false;
+    setBackgroundInert(true);
+
+    const focusable = overlay.querySelector("button, [href], textarea") || overlay.querySelector('.modal');
+    if (focusable) focusable.focus();
+
+    // Trap Tab/Shift+Tab inside the modal's own focusable elements so
+    // keyboard/TalkBack users can't tab out into an inert-but-still-
+    // visually-present background, and wrap around at each end rather
+    // than dead-ending at the first/last control.
+    modalKeydownHandler = (e) => {
+      if (e.key !== "Tab") return;
+      const focusables = getFocusable(overlay);
+      if (!focusables.length) return;
+      const first = focusables[0], last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first){
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && document.activeElement === last){
+        e.preventDefault(); first.focus();
+      }
+    };
+    overlay.addEventListener("keydown", modalKeydownHandler);
+  }
+  function closeModal(overlay){
+    overlay.hidden = true;
+    setBackgroundInert(false);
+    if (modalKeydownHandler){
+      overlay.removeEventListener("keydown", modalKeydownHandler);
+      modalKeydownHandler = null;
+    }
+    // Return focus to whatever opened this modal (an icon button, "New
+    // chat", etc.) rather than letting it silently fall back to <body> -
+    // losing focus context on close is disorienting for keyboard and
+    // screen reader users especially, who don't have a mouse cursor
+    // position to fall back on to reorient themselves.
+    if (modalReturnFocus && typeof modalReturnFocus.focus === "function"){
+      modalReturnFocus.focus();
+    }
+    modalReturnFocus = null;
+  }
+  function wireOverlayDismiss(overlay, onClose){
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) onClose();
+    });
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    [el.settingsOverlay, el.citationsOverlay, el.newChatOverlay].forEach(o => {
+      if (!o.hidden) closeModal(o);
+    });
+  });
+
+  // Welcome modal - open on load, closes only via its own button. Routed
+  // through openModal (rather than relying on it just being visible by
+  // default via markup) so it gets the same focus trap + background
+  // inert + focus-restore treatment as every other modal - it's the
+  // very first thing a screen reader/keyboard user encounters, so it's
+  // the least appropriate one to skip.
+  openModal(el.welcomeOverlay);
+  el.welcomeCloseBtn.addEventListener("click", () => closeModal(el.welcomeOverlay));
+
+  // Settings modal
+  el.settingsBtn.addEventListener("click", () => openModal(el.settingsOverlay));
+  el.settingsCloseBtn.addEventListener("click", () => closeModal(el.settingsOverlay));
+  wireOverlayDismiss(el.settingsOverlay, () => closeModal(el.settingsOverlay));
+
+  // Citations modal
+  el.citationsBtn.addEventListener("click", () => openModal(el.citationsOverlay));
+  el.citationsCloseBtn.addEventListener("click", () => closeModal(el.citationsOverlay));
+  wireOverlayDismiss(el.citationsOverlay, () => closeModal(el.citationsOverlay));
+
+  // New chat confirmation modal
+  el.newChatCloseBtn.addEventListener("click", () => closeModal(el.newChatOverlay));
+  el.newChatCancelBtn.addEventListener("click", () => closeModal(el.newChatOverlay));
+  wireOverlayDismiss(el.newChatOverlay, () => closeModal(el.newChatOverlay));
+  el.newChatDownloadBtn.addEventListener("click", () => downloadSession());
+  el.newChatConfirmBtn.addEventListener("click", () => {
+    if (el.skipNewChatWarningCheckbox.checked) state.skipNewChatWarning = true;
+    closeModal(el.newChatOverlay);
+    resetSession();
+  });
+
+  /* ===================================================================
+     THEME
+     =================================================================== */
+  function setTheme(theme){
+    state.theme = theme;
+    el.html.setAttribute("data-theme", theme);
+    el.themeToggle.setAttribute("aria-checked", theme === "dark" ? "true" : "false");
+  }
+  el.themeToggle.addEventListener("click", () => {
+    setTheme(state.theme === "dark" ? "light" : "dark");
+  });
+  // data-theme was already set by the head script before first paint -
+  // just sync state/toggle-UI to it rather than re-deciding here.
+  setTheme(el.html.getAttribute("data-theme") || "light");
+
+  /* ===================================================================
+     HIGH CONTRAST - independent of theme, can be combined with either.
+     Same "sync to whatever the head script already decided" pattern as
+     setTheme above - the head script auto-detects prefers-contrast/
+     forced-colors before first paint (see <head>), this just brings the
+     toggle UI and state in line with that, and handles manual changes
+     from here on.
+     =================================================================== */
+  function setContrast(mode){
+    const isHigh = mode === "high";
+    state.contrast = isHigh ? "high" : "normal";
+    if (isHigh) el.html.setAttribute("data-contrast", "high");
+    else el.html.removeAttribute("data-contrast");
+    el.contrastToggle.setAttribute("aria-checked", isHigh ? "true" : "false");
+  }
+  el.contrastToggle.addEventListener("click", () => {
+    setContrast(state.contrast === "high" ? "normal" : "high");
+  });
+  setContrast(el.html.getAttribute("data-contrast") === "high" ? "high" : "normal");
+
+  el.skipLink.addEventListener("click", (e) => {
+    e.preventDefault();
+    // Target depends on which view is showing - landing vs chat each
+    // have their own composer, and only one is ever visible at a time.
+    const target = el.chatView.hidden ? el.landingInput : el.chatInput;
+    if (target) target.focus();
+  });
+
+  /* ===================================================================
+     ROLE SELECT (Student / HDR Student / Staff) - drives response style
+     =================================================================== */
+  const ROLES = [
+    { id: "student", label: "Student", hint: "Plain-language, explanatory answers" },
+    { id: "hdr", label: "HDR Student", hint: "Full context, academic tone" },
+    { id: "staff", label: "Staff", hint: "Concise, assumes institutional familiarity" }
+  ];
+
+  function setRole(id){
+    const role = ROLES.find(r => r.id === id) || ROLES[0];
+    state.role = role.id;
+    el.roleHint.textContent = role.hint;
+    // Small always-visible reminder of which role is currently shaping
+    // answers (role affects tone/detail server-side - see Generate.py's
+    // ROLE_GUIDANCE) - people forget they set this in Settings once
+    // they're a few turns into a conversation, and misreading an answer
+    // meant for "Staff" while actually a "Student" is exactly the kind
+    // of silent mismatch worth surfacing rather than leaving implicit.
+    if (el.currentRoleNote) el.currentRoleNote.textContent = `Answering as: ${role.label}`;
+    // Both radio groups (landing + settings) reflect the same state.role,
+    // whichever one the user actually clicked - keeps them in sync so
+    // switching role mid-conversation via Settings doesn't leave the
+    // landing page showing a stale selection if the user goes back to it.
+    [el.roleGroupLanding, el.roleGroupSettings].forEach(group => {
+      const input = group.querySelector(`input[value="${role.id}"]`);
+      if (input) input.checked = true;
+    });
+  }
+  [el.roleGroupLanding, el.roleGroupSettings].forEach(group => {
+    group.addEventListener("change", (e) => {
+      if (e.target.matches('input[type="radio"]')) setRole(e.target.value);
+    });
+  });
+  setRole(ROLES[0].id);
+
+  /* ===================================================================
+     ESCALATION LINK PLACEHOLDER
+     =================================================================== */
+  el.escalationLinks.forEach(link => {
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
+      alert("Escalation contact details are pending confirmation from the project's La Trobe contacts (Scott / governance team). This link will route to the correct contact once provided.");
+    });
+  });
+
+  /* ===================================================================
+     VIEW TRANSITION: landing -> chat
+     =================================================================== */
+  function enterChatView(){
+    if (state.sessionStarted) return;
+    state.sessionStarted = true;
+    el.landingView.hidden = true;
+    el.chatView.hidden = false;
+    el.headerBrand.classList.add("is-visible");
+    el.headerBrand.tabIndex = 0;
+    el.chatInput.focus();
+  }
+
+  /* ===================================================================
+     NEW CHAT - reset with a confirmation gate (skippable via checkbox)
+     =================================================================== */
+  function resetSession(){
+    state.messages = [];
+    state.citationSeq = 0;
+    state.messageSeq = 0;
+    state.sessionStarted = false;
+
+    el.messageList.innerHTML = "";
+    rebuildCitationsPanel();
+
+    el.chatView.hidden = true;
+    el.landingView.hidden = false;
+    el.headerBrand.classList.remove("is-visible");
+    el.headerBrand.tabIndex = -1;
+
+    el.landingInput.value = "";
+    el.landingInput.style.height = "auto";
+    el.chatInput.value = "";
+    el.chatInput.style.height = "auto";
+    el.landingInput.focus();
+  }
+
+  function attemptNewChat(){
+    if (!state.messages.length || state.skipNewChatWarning){
+      resetSession();
+      return;
+    }
+    el.skipNewChatWarningCheckbox.checked = false;
+    openModal(el.newChatOverlay);
+  }
+
+  el.newChatBtn.addEventListener("click", attemptNewChat);
+  el.headerBrand.addEventListener("click", attemptNewChat);
+  el.headerBrand.addEventListener("keydown", (e) => {
+    if (!el.headerBrand.classList.contains("is-visible")) return;
+    if (e.key === "Enter" || e.key === " "){
+      e.preventDefault();
+      attemptNewChat();
+    }
+  });
+
+  /* ===================================================================
+     TEXTAREA AUTO-GROW
+     =================================================================== */
+  [el.landingInput, el.chatInput].forEach(ta => {
+    ta.addEventListener("input", () => {
+      ta.style.height = "auto";
+      ta.style.height = Math.min(ta.scrollHeight, 160) + "px";
+    });
+    ta.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey){
+        e.preventDefault();
+        ta.closest("form").requestSubmit();
+      }
+    });
+  });
+
+  /* ===================================================================
+     LEGACY DEMO DATA (no longer wired up)
+     handleSend() now calls the real /api/chat backend - see
+     "REAL BACKEND CALL" below. pickResponse()/DEMO_RESPONSES/
+     DEFAULT_RESPONSE are kept here unused rather than deleted, in case
+     they're useful again for an offline/demo mode later. GREETING_RESPONSE
+     below is still live - the greeting shortcut stays client-side for now.
+     =================================================================== */
+  const DEMO_RESPONSES = [
+    {
+      keywords: ["leave", "annual leave", "sick"],
+      citations: [
+        { label: "Demo Policy A - Leave Entitlements, cl. 3.2", snippet: "Sample clause text used for demonstration purposes only." },
+        { label: "Demo Policy A - Leave Approval Process, cl. 4.1", snippet: "Sample clause text used for demonstration purposes only." }
+      ],
+      escalation: false,
+      variants: {
+        student: "Great question! At La Trobe, how much paid leave you build up generally depends on your employment type, like whether you're full-time, part-time, or casual [1]. When you're ready to actually take leave, you'll need to submit a request through the HR system ahead of your intended dates, and your direct supervisor needs to approve it before you go [2]. In short: check your entitlement, submit early, and get sign-off first.",
+        hdr: "Leave entitlements accrue according to employment type - full-time, part-time, or casual [1]. Requests must be submitted via the HR system in advance of the intended dates, with approval required from a direct supervisor before leave is taken [2].",
+        staff: "Entitlement accrues by employment type [1]. Submit via HR system in advance; supervisor approval required before leave dates [2]."
+      }
+    },
+    {
+      keywords: ["misconduct", "appeal", "grievance", "dismissal", "legal"],
+      citations: [
+        { label: "Demo Policy B - Student Conduct Overview, cl. 1.4", snippet: "Sample clause text used for demonstration purposes only." }
+      ],
+      escalation: true,
+      variants: {
+        student: "This looks like it touches on a formal conduct or appeals process, and that really depends on the specifics of your situation, which I can't fully judge from policy text alone [1]. Since this kind of thing can have real consequences, it's best to talk to someone who can look at the full picture with you rather than rely on a general answer here.",
+        hdr: "This relates to a formal conduct or appeals process where the outcome depends on case-specific facts that can't be resolved from policy text alone [1]. Recommend consulting the relevant support contact directly given the specifics involved.",
+        staff: "Formal conduct/appeals matter - case-specific, not resolvable from policy text alone [1]. Escalate to the relevant contact."
+      }
+    },
+    {
+      keywords: ["academic dress", "graduation", "gown", "dress code"],
+      citations: [
+        { label: "Demo Policy C - Academic Dress, cl. 2.1", snippet: "Sample clause text used for demonstration purposes only." },
+        { label: "Demo Policy C - Academic Dress, cl. 5.3", snippet: "Sample clause text used for demonstration purposes only." }
+      ],
+      escalation: false,
+      variants: {
+        student: "Academic dress depends on what kind of award you're graduating with and what type of ceremony it is [1] - so a bachelor's gown looks different from a doctoral one, for example. There are also specific rules about gowns, hoods, and trim colours, which vary by faculty [2], so it's worth checking the details for your specific course.",
+        hdr: "Academic dress requirements vary by award category and ceremony type [1], with specific provisions for gowns, hoods, and trim colour determined by faculty [2].",
+        staff: "Dress requirements vary by award category and ceremony type [1]; gown/hood/trim colour set by faculty [2]."
+      }
+    }
+  ];
+  const DEFAULT_RESPONSE = {
+    citations: [
+      { label: "Demo Policy D - General Provisions, cl. 1.1", snippet: "Sample clause text used for demonstration purposes only." },
+      { label: "Demo Policy D - Related Procedures, cl. 6.4", snippet: "Sample clause text used for demonstration purposes only." }
+    ],
+    escalation: false,
+    variants: {
+      student: "Here's a general answer to your question, based on the relevant policy [1], along with a related section for extra context in case it helps [2]. Let me know if you'd like me to go into more detail on any part of this.",
+      hdr: "Here is a policy-grounded response to your query [1], with a supporting cross-reference provided for additional context [2].",
+      staff: "Policy-grounded answer [1], with related cross-reference [2]."
+    }
+  };
+
+  function pickResponse(query){
+    const lower = query.toLowerCase();
+    const scenario = DEMO_RESPONSES.find(r => r.keywords.some(k => lower.includes(k))) || DEFAULT_RESPONSE;
+    return {
+      text: scenario.variants[state.role] || scenario.variants.student,
+      citations: scenario.citations,
+      escalation: scenario.escalation
+    };
+  }
+
+  /* ===================================================================
+     GREETING / OFF-TOPIC DEMO RESPONSE
+     Recognising a greeting vs. a real policy question is really a
+     backend/prompt job - this is just a frontend stand-in so it can be
+     demoed before that logic exists. Matches exact "hi"/"hello"/"help"
+     only, so it won't misfire on a policy question that happens to
+     contain the word "help".
+     =================================================================== */
+  const GREETING_TRIGGERS = new Set(["hi", "hello", "help"]);
+  function isGreeting(query){
+    const cleaned = query.trim().toLowerCase().replace(/[!.?]+$/, "");
+    return GREETING_TRIGGERS.has(cleaned);
+  }
+  const GREETING_RESPONSE = {
+    text: "👋 Welcome to the La Trobe Policy DB Chatbot.\n\nI can help you understand official university policies and procedures, with citations back to the source every time.\n\nTo provide the most accurate answer, please tell me:\n• Your role - already set via the dropdown in Settings (top right)\n• The policy topic (Assessment, Enrolment, Leave, Academic Integrity, Research, Employment, etc.)\n• What you'd like to know\n\nExample:\n\"Can I apply for Special Consideration if I miss an exam?\"",
+    citations: [],
+    escalation: false
+  };
+
+  /* ===================================================================
+     RENDERING
+     =================================================================== */
+  function renderUserMessage(text){
+    const wrap = document.createElement("div");
+    wrap.className = "message message--user";
+    const bubble = document.createElement("div");
+    bubble.className = "bubble";
+    bubble.textContent = text;
+    wrap.appendChild(bubble);
+    el.messageList.appendChild(wrap);
+    scrollToBottom();
+  }
+
+  function renderBotMessagePlaceholder(){
+    const wrap = document.createElement("div");
+    wrap.className = "message message--bot";
+    const bubble = document.createElement("div");
+    bubble.className = "bubble is-typing"; // empty bubble, just the blinking cursor while "waiting"
+    // Hidden from assistive tech while streaming - not a live region (see
+    // #srAnnouncer's comment for why), but someone navigating with a
+    // screen reader's virtual cursor could still land here mid-animation
+    // and hit half-typed, garbled text. The complete answer is announced
+    // separately, in one piece, once typing finishes (finishTyping below).
+    bubble.setAttribute("aria-hidden", "true");
+    wrap.appendChild(bubble);
+    el.messageList.appendChild(wrap);
+    scrollToBottom();
+    return { wrap, bubble };
+  }
+
+  // Two-phase parse: (1) find citations exactly as before - unchanged,
+  // tested logic - but instead of building a flat char array immediately,
+  // substitute each citation span for a unique sentinel token that can't
+  // collide with real text or markdown syntax. (2) parse the resulting
+  // text into BLOCKS (paragraphs / bullet lists) and INLINE runs within
+  // each block (plain text / **bold** / citation), resolving sentinels
+  // back to citation markers along the way. Splitting it this way means
+  // the citation-matching logic (already tested against real backend
+  // output, including repeated citations and extra bracket detail) never
+  // has to be touched again to add more markdown support later - only
+  // parseInline() would need to grow.
+  //
+  // Deliberately supports only what the model actually produces: **bold**
+  // spans and "* "/"- " bullet lines. Not a general markdown parser -
+  // headers, numbered lists, links, code blocks etc. aren't handled; add
+  // support here if the model starts using them (SYSTEM_INSTRUCTION in
+  // Generate.py doesn't currently ask for anything beyond bold + bullets).
+  function buildRevealBlocks(text, citations){
+    const CITE_OPEN = "\u0000C", CITE_CLOSE = "\u0000";
+    let working = text;
+    const sentinelMap = {};
+
+    if (citations && citations.length){
+      const spans = [];
+      citations.forEach((citation, idx) => {
+        if (!citation.label) return;
+        let searchFrom = 0;
+        while (true){
+          const pos = text.indexOf(citation.label, searchFrom);
+          if (pos === -1) break;
+          let start = pos, end = pos + citation.label.length;
+          const bracketStart = text.lastIndexOf("[", pos);
+          const bracketEnd = text.indexOf("]", end);
+          if (bracketStart !== -1 && bracketEnd !== -1 && (bracketEnd - bracketStart) < citation.label.length + 60){
+            start = bracketStart; end = bracketEnd + 1;
+          }
+          const overlaps = spans.some(s => start < s.end && end > s.start);
+          if (!overlaps){
+            spans.push({ start, end, citation, marker: `[${idx + 1}]` });
+          }
+          searchFrom = pos + citation.label.length;
+        }
+      });
+      // Replace back-to-front so earlier spans' positions stay valid as we splice.
+      spans.sort((a, b) => b.start - a.start);
+      spans.forEach((span, i) => {
+        const sentinel = `${CITE_OPEN}${i}${CITE_CLOSE}`;
+        sentinelMap[sentinel] = span;
+        working = working.slice(0, span.start) + sentinel + working.slice(span.end);
+      });
+    }
+
+    // Block-level: split into paragraphs and bullet-list groups.
+    const lines = working.split("\n");
+    const blocks = [];
+    let currentList = null;
+    function flushList(){
+      if (currentList && currentList.length) blocks.push({ type: "list", items: currentList });
+      currentList = null;
+    }
+    lines.forEach(line => {
+      const bulletMatch = line.match(/^\s*[*-]\s+(.*)$/);
+      if (bulletMatch){
+        if (!currentList) currentList = [];
+        currentList.push(bulletMatch[1]);
+      } else {
+        flushList();
+        if (line.trim() !== "") blocks.push({ type: "paragraph", text: line });
+      }
+    });
+    flushList();
+
+    // Inline-level: **bold** spans and sentinel resolution, within each block's text.
+    const sentinelPattern = new RegExp(`${CITE_OPEN}(\\d+)${CITE_CLOSE}`.replace(/\u0000/g, "\\u0000"));
+    const inlineRe = new RegExp(`(\\*\\*(.+?)\\*\\*)|(${CITE_OPEN}\\d+${CITE_CLOSE})`.replace(/\u0000/g, "\\u0000"), "g");
+    function parseInline(str){
+      const inline = [];
+      let lastIndex = 0, m;
+      inlineRe.lastIndex = 0;
+      while ((m = inlineRe.exec(str)) !== null){
+        if (m.index > lastIndex) inline.push({ type: "text", value: str.slice(lastIndex, m.index) });
+        if (m[1]){
+          inline.push({ type: "bold", value: m[2] });
+        } else if (m[3]){
+          const span = sentinelMap[m[3]];
+          if (span) inline.push({ type: "citation", citation: span.citation, label: span.marker });
+        }
+        lastIndex = inlineRe.lastIndex;
+      }
+      if (lastIndex < str.length) inline.push({ type: "text", value: str.slice(lastIndex) });
+      return inline;
+    }
+
+    blocks.forEach(block => {
+      if (block.type === "paragraph"){
+        block.inline = parseInline(block.text);
+      } else {
+        block.items = block.items.map(itemText => ({ inline: parseInline(itemText) }));
+      }
+    });
+
+    return blocks;
+  }
+
+  function typeOutResponse(nodes, messageRecord, onDone){
+    const blocks = buildRevealBlocks(messageRecord.text, messageRecord.citations);
+    nodes.bubble.innerHTML = "";
+    nodes.bubble.classList.add("is-typing");
+
+    // Flatten blocks into a single ordered queue of reveal STEPS, so the
+    // existing "one setTimeout per step" typing rhythm still works exactly
+    // as before - just with more step types now (open/close a block or
+    // list item, open/close bold, a citation, or one character).
+    const steps = [];
+    blocks.forEach((block, bi) => {
+      if (block.type === "paragraph"){
+        steps.push({ op: "open-p" });
+        pushInlineSteps(block.inline);
+        steps.push({ op: "close" });
+      } else {
+        steps.push({ op: "open-ul" });
+        block.items.forEach(item => {
+          steps.push({ op: "open-li" });
+          pushInlineSteps(item.inline);
+          steps.push({ op: "close" });
+        });
+        steps.push({ op: "close" });
+      }
+    });
+    function pushInlineSteps(inline){
+      inline.forEach(run => {
+        if (run.type === "text"){
+          for (const ch of run.value) steps.push({ op: "char", value: ch });
+        } else if (run.type === "bold"){
+          steps.push({ op: "open-strong" });
+          for (const ch of run.value) steps.push({ op: "char", value: ch });
+          steps.push({ op: "close" });
+        } else if (run.type === "citation"){
+          steps.push({ op: "citation", citation: run.citation, label: run.label });
+        }
+      });
+    }
+
+    let i = 0;
+    let containerStack = [nodes.bubble]; // top of stack = where chars currently get appended
+    let currentTextNode = null;
+
+    function top(){ return containerStack[containerStack.length - 1]; }
+
+    function step(){
+      const s = steps[i];
+      if (s.op === "char"){
+        if (!currentTextNode){
+          currentTextNode = document.createTextNode("");
+          top().appendChild(currentTextNode);
+        }
+        currentTextNode.textContent += s.value;
+      } else {
+        currentTextNode = null; // any non-char step starts a fresh text node afterward
+        if (s.op === "open-p"){
+          const p = document.createElement("p");
+          top().appendChild(p);
+          containerStack.push(p);
+        } else if (s.op === "open-ul"){
+          const ul = document.createElement("ul");
+          top().appendChild(ul);
+          containerStack.push(ul);
+        } else if (s.op === "open-li"){
+          const li = document.createElement("li");
+          top().appendChild(li);
+          containerStack.push(li);
+        } else if (s.op === "open-strong"){
+          const strong = document.createElement("strong");
+          top().appendChild(strong);
+          containerStack.push(strong);
+        } else if (s.op === "close"){
+          containerStack.pop();
+        } else if (s.op === "citation"){
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "citation-marker";
+          btn.textContent = s.label;
+          // s.label is just the visible marker ("[1]") - out of context
+          // that's meaningless to a screen reader user tabbing through a
+          // paragraph. s.citation.label is the actual clause reference
+          // (e.g. "Leave Entitlements Policy, cl. 15") already shown
+          // visually in the citations panel - reuse it here as the
+          // accessible name instead.
+          btn.setAttribute("aria-label", `View citation: ${s.citation.label}`);
+          btn.addEventListener("click", () => openCitationAt(s.citation.id));
+          top().appendChild(btn);
+        }
+      }
+      i++;
+      scrollToBottom();
+
+      if (i >= steps.length){
+        nodes.bubble.classList.remove("is-typing");
+        nodes.bubble.removeAttribute("aria-hidden");
+        // One clean announcement of the complete answer, now that it's
+        // fully rendered - see #srAnnouncer's comment in the markup for
+        // why this doesn't just use a live region over the bubble itself.
+        // Plain textContent (not innerHTML) strips citation markers/bold
+        // down to their text, which is exactly what a screen reader
+        // should get: the words, not the markup.
+        el.srAnnouncer.textContent = nodes.bubble.textContent;
+        if (onDone) onDone();
+      }
+    }
+    // prefers-reduced-motion: run every step immediately in one pass
+    // instead of one per 14ms tick via setTimeout. This is JS-driven DOM
+    // mutation, not a CSS animation/transition, so the existing
+    // reduced-motion CSS block above (which only zeroes animation/
+    // transition durations) never touched this loop at all until now.
+    // Reduced motion is also a meaningful accessibility win here
+    // independent of TalkBack: a person waiting through a full type-out
+    // just to reach an answer is a real barrier for anyone the animation
+    // genuinely bothers, not just a cosmetic preference.
+    if (prefersReducedMotion()){
+      while (i < steps.length) step();
+    } else {
+      (function scheduleNext(){
+        step();
+        if (i < steps.length) setTimeout(scheduleNext, 14);
+      })();
+    }
+  }
+
+  function prefersReducedMotion(){
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  function scrollToBottom(){
+    requestAnimationFrame(() => {
+      el.chatScroll.scrollTop = el.chatScroll.scrollHeight;
+    });
+  }
+
+  /* ===================================================================
+     CITATIONS PANEL
+     =================================================================== */
+  function rebuildCitationsPanel(){
+    const botMessagesWithCitations = state.messages.filter(m => m.role === "bot" && m.citations.length);
+    if (!botMessagesWithCitations.length){
+      el.citationsBody.innerHTML = "";
+      el.citationsBody.appendChild(el.citationsEmpty);
+      return;
+    }
+    el.citationsBody.innerHTML = "";
+    botMessagesWithCitations.forEach(msg => {
+      const group = document.createElement("div");
+      group.className = "citation-group";
+
+      const title = document.createElement("div");
+      title.className = "citation-group-title";
+      title.textContent = `Query: "${msg.queryText}"`;
+      group.appendChild(title);
+
+      msg.citations.forEach((c, i) => {
+        const entry = document.createElement("div");
+        entry.className = "citation-entry";
+        entry.id = "citation-" + c.id;
+        // c.url comes from the policy's own indexed source_url (trusted,
+        // not user input) - empty string if a chunk predates that field
+        // or the source page is unknown, in which case just show the
+        // label as plain text rather than a dead link.
+        const labelHtml = c.url
+          ? `<a class="citation-entry-link" href="${c.url}" target="_blank" rel="noopener noreferrer">${c.label} ↗</a>`
+          : `<span class="citation-entry-label">${c.label}</span>`;
+        entry.innerHTML = `
+          <div class="citation-entry-header">
+            <span class="citation-entry-badge">${i + 1}</span>
+            ${labelHtml}
+          </div>
+          <div class="citation-entry-snippet">"${c.snippet}"</div>`;
+        group.appendChild(entry);
+      });
+
+      el.citationsBody.appendChild(group);
+    });
+  }
+
+  function openCitationAt(citationId){
+    openModal(el.citationsOverlay);
+    requestAnimationFrame(() => {
+      const target = document.getElementById("citation-" + citationId);
+      if (!target) return;
+      target.scrollIntoView({ block: "center", behavior: "smooth" });
+      target.classList.add("is-highlighted");
+      setTimeout(() => target.classList.remove("is-highlighted"), 1600);
+    });
+  }
+
+  /* ===================================================================
+     SEND FLOW
+     =================================================================== */
+  function handleSend(query){
+    query = query.trim();
+    if (!query) return;
+
+    enterChatView();
+
+    state.messages.push({ id: ++state.messageSeq, role: "user", text: query });
+    renderUserMessage(query);
+
+    const placeholder = renderBotMessagePlaceholder();
+
+    // Greeting stays a client-side shortcut for now (see isGreeting's own
+    // comment above) - everything else goes to the real backend.
+    const sendPromise = isGreeting(query)
+      ? Promise.resolve(GREETING_RESPONSE)
+      : fetchBotResponse(query);
+
+    sendPromise
+      .then((response) => {
+        // response.citations items now include a backend chunk `id` (see
+        // App.py's CitationOut) alongside label/snippet. Keep it as
+        // `chunkId` distinct from the client-side `id` field below, which
+        // is a UI sequence number used for citation footnote numbering -
+        // the two are unrelated and shouldn't collide.
+        const citations = response.citations.map(c => ({ chunkId: c.id, ...c, id: ++state.citationSeq }));
+        const record = {
+          id: ++state.messageSeq,
+          role: "bot",
+          text: response.text,
+          citations,
+          escalation: response.escalation,
+          escalationReason: response.escalation_reason,
+          queryText: query
+        };
+        state.messages.push(record);
+        rebuildCitationsPanel(); // citation metadata is available as soon as the response arrives
+
+        typeOutResponse(placeholder, record, () => {
+          if (record.escalation){
+            const card = document.createElement("div");
+            card.className = "escalation-card";
+            const icon = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`;
+            card.innerHTML = `${icon}<div><h4>This may need a human answer</h4></div>`;
+            const textWrap = card.querySelector("div");
+            const reasonP = document.createElement("p");
+            // record.escalationReason is MODEL-WRITTEN text, not a fixed
+            // string - set via textContent (never innerHTML) so it's
+            // always treated as plain text, never parsed as markup.
+            reasonP.textContent = record.escalationReason || "This may need input from a specific university office.";
+            textWrap.appendChild(reasonP);
+            const contactP = document.createElement("p");
+            contactP.className = "escalation-contact-line";
+            contactP.textContent = "Contact details pending confirmation - see Settings → escalation link once available.";
+            textWrap.appendChild(contactP);
+            placeholder.wrap.appendChild(card);
+            scrollToBottom();
+          }
+        });
+      })
+      .catch((err) => {
+        console.error("chat request failed", err);
+        const record = {
+          id: ++state.messageSeq,
+          role: "bot",
+          text: "Sorry, something went wrong answering that question. Please try again.",
+          citations: [],
+          escalation: false,
+          queryText: query
+        };
+        state.messages.push(record);
+        typeOutResponse(placeholder, record, () => {});
+      });
+  }
+
+  /* ===================================================================
+     REAL BACKEND CALL
+     History sent as (query, answer, citation_ids) tuples from prior BOT
+     turns only - matches Generate.py's route_query()/_build_prompt()
+     expectations. citation_ids is new: it's how the backend's REUSE
+     routing mode (see Generate.py's route_query docstring) knows which
+     chunks were cited last turn, without the server keeping any session
+     state - the client is simply handing back what it was given.
+     Bounded to the last few turns server-side already (max_turns in
+     Generate.py), so the full unbounded state.messages history is fine
+     to send as-is.
+     =================================================================== */
+  function buildHistoryPairs(){
+    const pairs = [];
+    let pendingUserText = null;
+    state.messages.forEach(m => {
+      if (m.role === "user"){
+        pendingUserText = m.text;
+      } else if (m.role === "bot" && pendingUserText !== null){
+        const citationIds = (m.citations || [])
+          .map(c => c.chunkId)
+          .filter(Boolean);
+        pairs.push({ query: pendingUserText, answer: m.text, citation_ids: citationIds });
+        pendingUserText = null;
+      }
+    });
+    return pairs;
+  }
+
+  async function fetchBotResponse(query){
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        query,
+        role: state.role,
+        history: buildHistoryPairs()
+      })
+    });
+    if (!res.ok){
+      throw new Error(`chat request failed: ${res.status}`);
+    }
+    return res.json();
+  }
+
+  el.landingForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = el.landingInput.value;
+    el.landingInput.value = "";
+    el.landingInput.style.height = "auto";
+    handleSend(val);
+  });
+  el.exampleChips.forEach(chip => {
+    chip.addEventListener("click", () => handleSend(chip.dataset.query));
+  });
+  el.chatForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const val = el.chatInput.value;
+    el.chatInput.value = "";
+    el.chatInput.style.height = "auto";
+    handleSend(val);
+  });
+
+  /* ===================================================================
+     DOWNLOAD SESSION (from state.messages, not the DOM)
+     =================================================================== */
+  function downloadSession(){
+    if (!state.messages.length){
+      alert("No messages yet - ask a question first to build a session to download.");
+      return;
+    }
+    let md = `# Policy DB - Chat Session\n\n_Exported ${new Date().toLocaleString()} - demo content, not live policy data._\n\n`;
+    state.messages.forEach(m => {
+      if (m.role === "user"){
+        md += `## Query\n${m.text}\n\n`;
+      } else {
+        md += `**Response:**\n${m.text}\n\n`;
+        if (m.citations.length){
+          md += `**Citations:**\n`;
+          m.citations.forEach(c => { md += `- ${c.label} - "${c.snippet}"${c.url ? ` (${c.url})` : ""}\n`; });
+          md += `\n`;
+        }
+      }
+    });
+    const blob = new Blob([md], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `policy-db-session-${Date.now()}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+  el.downloadBtn.addEventListener("click", downloadSession);
+
+})();
+</script>
+</body>
+</html>
